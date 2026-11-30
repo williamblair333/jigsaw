@@ -1,5 +1,31 @@
 # Handoff
 
+## 2026-11-30: the any-game learning loop decided; advice and overrides designed
+
+- **Decision (PR #49, merged):** Jigsaw takes the game-free half of mtw2's `sim/train.py` later
+  (`jigsaw.tune`); LLM code evolution (OpenEvolve, ShinkaEvolve) stays in packs. See
+  `docs/research/2026-11-30-any-game-learning-loop.md`.
+- **Priority (William):** (a) first. Get trained sim settings into live play before porting the
+  trainer.
+- **Design (PR #50):** `docs/specs/2026-11-30-advice-overrides-design.md`.
+  - Approach 3: exact numbers where code decides (the steward's `keep` and `floor`), labelled
+    advice in the ruler's prompt elsewhere, and every decision tagged with the advice version.
+  - The ruler may override an advice item with a category and a reason, both logged.
+  - Unexplained deviations are logged as silent overrides.
+  - Codex ran the builder check; its five questions are settled in the doc.
+- **Next:** write the plan (superpowers:writing-plans), then build the Jigsaw side test-first:
+  `jigsaw.advice`, schema 6, `DecisionLog.annotate`, `advice_report` and the `jigsaw advice` CLI.
+  Then send mtw2 its part: the champion-to-Advice export, the steward wiring, the
+  `Orders.overrides` field and the deviation detector.
+- **mtw2 constraints for the later port:** its contract tests are `tests/test_sim.py` and
+  `tests/test_sim_tactics.py`, and the pack interface needs a version hook. Don't ask mtw2 to switch
+  while venice-1130a is live: wait until it judges EVAL, or warn mtw2 first.
+- **Delegation:**
+  - agy is paced host-wide (Refinery PR #446; `agy_paced` means use Codex), because Google's terms
+    bar wrapping agy in Claude Code.
+  - The local model waits on an all-clear from `uncle-j-s-refinery-c2`; then try it first.
+  - This session's MCP servers predate both fixes.
+
 ## 2026-11-06: the plan for Parley's cheaper decider, ready for the ruler track
 
 **Waiting on:** mtw2-24 messages when the ruler track starts (set_tax rule, turn gate, pin move).
