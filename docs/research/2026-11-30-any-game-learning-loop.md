@@ -12,7 +12,9 @@ fast-learning systems for any game. This note records the scan and the decision.
   same seeds (common random numbers), paired z against the champion, a held-out curve, resumable run
   state, and a judge that calls EVAL once the best tries do no better than luck (`luck_z`, Blom).
   `sim/tactics.toml` keeps a backlog of new strategy choices; one stays only if it wins a paired A/B.
-  Venice went 0.36 -> 1.50 in about four days. About a third of `train.py` names no game.
+  Venice went 0.36 -> 1.50 in about four days. The clearly game-free parts (`paired_z`, `Run`,
+  `_evaluate`, `stale_rounds`, `luck_z`, `judge`, `status`) are about 180 of its 950 lines; `run()`
+  (about 190 more) is mostly game-free too.
 - **Missing links:** the sim champion never reaches the live rulers or the ladder rungs, and nothing
   learns from `DecisionLog` outcomes.
 
@@ -66,9 +68,12 @@ the evaluator and judge, and the search belongs to that library.
 ## Next steps
 
 1. Spec `jigsaw.tune` in `docs/specs/` (brainstorm with William first).
-2. Port from mtw2 in a Jigsaw worktree, with mtw2's `sim/train.py` tests as the contract.
+2. Port from mtw2 in a Jigsaw worktree. The contract is mtw2's `tests/test_sim.py` (train, judge,
+   ab, mutate, held-out) and `tests/test_sim_tactics.py`. The pack interface needs a version or
+   fingerprint hook: runs resume from `runs/sim/<name>/state.json` and refuse a version mismatch.
 3. Ask mtw2 to switch `sim/train.py` to `jigsaw.tune` after a tag, and to trial ShinkaEvolve on one
-   faction's copy at EVAL.
+   faction's copy at EVAL. Don't ask while a live run (venice-1130a on 2026-11-30) is still
+   searching: wait until it judges EVAL, or tell mtw2 first so it stops the run cleanly.
 
 Sources: github.com/algorithmicsuperintelligence/openevolve, github.com/SakanaAI/ShinkaEvolve,
 arxiv.org/abs/2606.10389, github.com/facebookresearch/nevergrad, github.com/vox-deorum/vox-deorum,
