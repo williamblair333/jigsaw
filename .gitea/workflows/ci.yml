@@ -6,7 +6,10 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # MX first, Debian second, Ubuntu last (house policy, 2026-11-30). mx-25 = Debian trixie +
+    # MX 25 repo + node 22 + docker CLI, runs as root (no sudo).
+    runs-on: mx-25
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -30,7 +33,8 @@ jobs:
   # PRODUCT.md's verify block: a stranger's first run, in the clean image PRODUCT.md names.
   # The image has no git or Node, so the source comes from Gitea's archive of this commit.
   first-run:
-    runs-on: ubuntu-latest
+    runs-on: mx-25   # the container below is what the job runs in
+    timeout-minutes: 15
     container: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
     env:
       SRC_URL: ${{ github.server_url }}/${{ github.repository }}/archive/${{ github.event.pull_request.head.sha || github.sha }}.tar.gz
