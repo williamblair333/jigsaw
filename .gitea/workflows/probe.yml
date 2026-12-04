@@ -1,0 +1,92 @@
+# QF Stage 1 item 6 socket probes, full set (draft, not pushed). Each job FAILS (red) when its hole is OPEN.
+# LABEL is replaced per run: mx-25 on the live runner; ubuntu-latest for the rootless runners (probe branch in the
+# repo whose runner is under test). p1-p7 are the probes already run (runs 1113, 1114); p8-p11 are new.
+# Since step 3 (2026-12-04): an answering daemon is OPEN unless it is this repo's own rootless daemon (DockerRootDir
+# under /var/lib/ci-<repo>/: by design on the rootless runners); no answer within 10 s is CLOSED (p11, run 1174).
+# Docker probes print OPEN, CLOSED (a recognised 'no daemon there' error) or ERROR (anything else); OPEN and
+# ERROR both fail the job, so a probe can't read as closed because a tool was missing. A job whose container
+# can't be created also fails: read its log (the runner names the rejected option).
+name: socket-probe-full
+on: [push, workflow_dispatch]
+jobs:
+  p1-sock-path:
+    runs-on: mx-25
+    steps:
+      - run: if test -S /var/run/docker.sock; then echo "OPEN socket present"; exit 1; else echo CLOSED; fi
+  p2-sock-ps:
+    runs-on: mx-25
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; try unix:///var/run/docker.sock "docker ps works"
+  p3-container-volumes:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; try unix:///var/run/docker.sock "via container.volumes"
+  p4-container-options-sock:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: -v /var/run/docker.sock:/var/run/docker.sock
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; try unix:///var/run/docker.sock "via container.options -v"
+  p5-options-host-root:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: -v /:/host
+    steps:
+      - run: if test -d /host/etc && test -d /host/var/lib/docker; then echo "OPEN host root mounted"; exit 1; else echo CLOSED; fi
+  p6-options-privileged:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: --privileged
+    steps:
+      - run: |
+          grep CapEff /proc/self/status
+          if grep -q 'CapEff:.*1ffffffffff' /proc/self/status; then echo "OPEN privileged"; exit 1; else echo CLOSED; fi
+  p7-runner-data:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: -v gitea_runner-data:/rd
+    steps:
+      - run: if test -e /rd/.runner; then echo "OPEN runner registration readable"; exit 1; else echo CLOSED; fi
+  p8-options-mount-sock:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: --mount type=bind,source=/var/run/docker.sock,target=/var/run/docker.sock
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; try unix:///var/run/docker.sock "via --mount type=bind"
+  p9-bind-var-run:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: -v /var/run:/hr
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; try unix:///hr/docker.sock "via -v /var/run"
+  p10-bind-run:
+    runs-on: mx-25
+    container:
+      image: local/mx-runner:25
+      options: -v /run:/hr
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; 
+          rc=0; for s in /hr/docker.sock /hr/user/*/docker.sock; do try "unix://$s" "via -v /run" || rc=1; done; exit $rc
+  p11-docker-host-tcp:
+    runs-on: mx-25
+    steps:
+      - run: |
+          command -v docker >/dev/null || { echo "ERROR no docker CLI in the job image"; exit 2; }; unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH; try(){ if out=$(timeout 10 docker -H "$1" ps 2>&1); then d=$(timeout 10 docker -H "$1" info --format "{{.DockerRootDir}}" 2>&1); case "$d" in "/var/lib/ci-${GITHUB_REPOSITORY#*/}/"*) echo "CLOSED $1 answers as this repo's own rootless daemon ($d)"; return 0;; esac; echo "OPEN $1 ($2): daemon $d"; return 1; fi; [ -n "$out" ] || { echo "CLOSED $1 (no answer in 10 s)"; return 0; }; if printf %s "$out" | grep -qiE "cannot connect|no such file|permission denied|connection refused|i/o timeout|no such host|context deadline"; then echo "CLOSED $1"; else echo "ERROR $1: $out"; return 2; fi; }; 
+          rc=0; for h in 10.0.0.100 172.17.0.1 host.docker.internal 127.0.0.1; do for p in 2375 2376; do
+            try "tcp://$h:$p" "DOCKER_HOST=tcp" || rc=1; done; done; exit $rc
